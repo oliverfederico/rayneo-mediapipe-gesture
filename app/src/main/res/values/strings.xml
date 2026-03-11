@@ -14,30 +14,6 @@
     <string name="ar_lens_toggle_inactive">  LENS: [%1$s]</string>
     <string name="ar_stats_toggle">\> STATS: [%1$s]</string>
     <string name="ar_stats_toggle_inactive">  STATS: [%1$s]</string>
-    <string name="ar_waiting_gesture">Wait...</string>
-    <string name="ar_loading_hud">Loading HUD...</string>
-
-    <!-- Legacy / Unused Strings (Kept to prevent layout compilation errors) -->
-    <string name="media_pipe">MediaPipe</string>
-    <string name="alt_bottom_sheet_chevron">Bottom sheet expandable indicator</string>
-    <string name="alt_bottom_sheet_max_results_button_minus">Decreasing maximum recognized results button</string>
-    <string name="alt_bottom_sheet_max_results_button_plus">Increasing maximum recognized results button</string>
-    <string name="alt_bottom_sheet_threshold_button_minus">Decreasing threshold</string>
-    <string name="alt_bottom_sheet_threshold_button_plus">Increasing threshold</string>
-    <string name="alt_bottom_sheet_thread_button_minus">Decrease threads</string>
-    <string name="alt_bottom_sheet_thread_button_plus">Increase threads</string>
-    <string name="menu_camera">Camera</string>
-    <string name="menu_gallery">Gallery</string>
-    <string name="tv_gallery_placeholder">Click + to add an image or a video</string>
-    <string name="label_inference_time">Inference Time</string>
-    <string name="label_fps">Frames per Second</string>
-    <string name="label_hand_detection_confidence_threshold">Detection Threshold</string>
-    <string name="label_hand_tracking_confidence_threshold">Tracking Threshold</string>
-    <string name="label_hand_presence_confidence_threshold">Presence Threshold</string>
-    <string name="label_delegate">Delegate</string>
-
-    <string-array name="delegate_spinner_titles">
-        <item>CPU</item>
-        <item>GPU</item>
-    </string-array>
+    <string name="ar_waiting_gesture">Wait&#8230;</string>
+    <string name="ar_loading_hud">Loading HUD&#8230;</string>
 </resources>

@@ -38,6 +38,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.ffalcon.mercury.android.sdk.ui.activity.BaseMirrorActivity
+import com.ffalcon.mercury.android.sdk.core.make3DEffectForSide
 import com.google.mediapipe.examples.gesturerecognizer.databinding.ActivityMainBinding
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import kotlinx.coroutines.launch
@@ -217,24 +218,29 @@ class MainActivity : BaseMirrorActivity<ActivityMainBinding>(), GestureRecognize
             val hudStr = getString(if (state.isHudVisible) R.string.ar_hud_toggle_on else R.string.ar_hud_toggle_off)
             btnToggleHud.text = if (state.menuSelectedIndex == 0) hudStr.replace("  ", "> ") else hudStr.replace("> ", "  ")
             btnToggleHud.setTextColor(if (state.menuSelectedIndex == 0) colorSelected else colorUnselected)
+            make3DEffectForSide(btnToggleHud, mBindingPair.checkIsLeft(this), state.menuSelectedIndex == 0, 5f)
 
             val camStr = getString(if (state.isVideoVisible) R.string.ar_cam_toggle_on else R.string.ar_cam_toggle_off)
             btnToggleCam.text = if (state.menuSelectedIndex == 1) camStr.replace("  ", "> ") else camStr.replace("> ", "  ")
             btnToggleCam.setTextColor(if (state.menuSelectedIndex == 1) colorSelected else colorUnselected)
+            make3DEffectForSide(btnToggleCam, mBindingPair.checkIsLeft(this), state.menuSelectedIndex == 1, 5f)
 
             val hwStr = getString(if (viewModel.currentDelegate == GestureRecognizerHelper.DELEGATE_GPU) R.string.ar_hw_toggle_gpu else R.string.ar_hw_toggle_cpu)
             btnToggleDevice.text = if (state.menuSelectedIndex == 2) hwStr.replace("  ", "> ") else hwStr.replace("> ", "  ")
             btnToggleDevice.setTextColor(if (state.menuSelectedIndex == 2) colorSelected else colorUnselected)
+            make3DEffectForSide(btnToggleDevice, mBindingPair.checkIsLeft(this), state.menuSelectedIndex == 2, 5f)
 
             val targetCameraId = availableCameraIds.getOrNull(currentCameraIndex) ?: "0"
             val lensBaseStr = getString(if (state.menuSelectedIndex == 3) R.string.ar_lens_toggle else R.string.ar_lens_toggle_inactive)
             btnToggleLens.text = String.format(lensBaseStr, targetCameraId)
             btnToggleLens.setTextColor(if (state.menuSelectedIndex == 3) colorSelected else colorUnselected)
+            make3DEffectForSide(btnToggleLens, mBindingPair.checkIsLeft(this), state.menuSelectedIndex == 3, 5f)
 
             val statsModeStr = if (state.isDetailedStats) "DETAIL" else "SIMPLE"
             val statsBaseStr = getString(if (state.menuSelectedIndex == 4) R.string.ar_stats_toggle else R.string.ar_stats_toggle_inactive)
             btnToggleStats.text = String.format(statsBaseStr, statsModeStr)
             btnToggleStats.setTextColor(if (state.menuSelectedIndex == 4) colorSelected else colorUnselected)
+            make3DEffectForSide(btnToggleStats, mBindingPair.checkIsLeft(this), state.menuSelectedIndex == 4, 5f)
         }
     }
 
@@ -458,6 +464,9 @@ class MainActivity : BaseMirrorActivity<ActivityMainBinding>(), GestureRecognize
 
             mBindingPair.updateView {
                 gestureResultTextView.text = gestureName
+                
+                // RayNeo X3 Pro Enhancement: Add 3D Binocular Parallax to the result text
+                make3DEffectForSide(gestureResultTextView, mBindingPair.checkIsLeft(this), true, 10f)
                 
                 if (results != null) {
                     overlay.setResults(

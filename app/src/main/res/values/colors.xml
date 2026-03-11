@@ -4,7 +4,7 @@
     <color name="ar_cyan">#4DE2FF</color>
     <color name="ar_green">#44FF66</color>
     <color name="ar_black_bg">#000000</color>
-    <color name="ar_menu_bg">#88000000</color>
+    <color name="ar_menu_bg">#000000</color>
     <color name="ar_text_unselected">#FFFFFF</color>
     <color name="ar_text_shadow">#000000</color>
 
