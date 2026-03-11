@@ -45,6 +45,7 @@ import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.collectLatest
 
 @OptIn(ExperimentalCamera2Interop::class)
 class MainActivity : BaseMirrorActivity<ActivityMainBinding>(), GestureRecognizerHelper.GestureRecognizerListener {
@@ -60,13 +61,6 @@ class MainActivity : BaseMirrorActivity<ActivityMainBinding>(), GestureRecognize
 
     private lateinit var backgroundExecutor: ExecutorService
     private lateinit var systemMonitor: SystemMonitor
-
-    // Menu State Variables
-    private var isHudVisible = true
-    private var isVideoVisible = false
-    private var isDetailedStats = false
-    private var isMenuVisible = false
-    private var menuSelectedIndex = 0 // 0: HUD, 1: CAM, 2: HW, 3: LENS, 4: STATS
 
     // HUD Smoothing Variables
     private var frameCount = 0
@@ -108,6 +102,7 @@ class MainActivity : BaseMirrorActivity<ActivityMainBinding>(), GestureRecognize
         }
 
         initEvent()
+        observeUiState()
 
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
             enumerateCamerasAndStart()
@@ -144,29 +139,26 @@ class MainActivity : BaseMirrorActivity<ActivityMainBinding>(), GestureRecognize
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 templeActionViewModel.state.collect { action ->
                     val actionName = action.javaClass.simpleName
+                    val state = viewModel.uiState.value
                     when (actionName) {
                         "DoubleClick" -> {
-                            if (isMenuVisible) {
-                                isMenuVisible = false
-                                updateMenuUi()
+                            if (state.isMenuVisible) {
+                                viewModel.closeMenu()
                             } else {
                                 finish() // Exit gesture
                             }
                         }
                         "TripleClick" -> {
-                            isMenuVisible = !isMenuVisible
-                            updateMenuUi()
+                            viewModel.toggleMenu()
                         }
                         "Click" -> {
-                            if (isMenuVisible) {
-                                when (menuSelectedIndex) {
-                                    0 -> {
-                                        isHudVisible = !isHudVisible
-                                        updateMenuUi()
+                            if (state.isMenuVisible) {
+                                when (state.menuSelectedIndex) {
+                                    0, 4 -> {
+                                        viewModel.selectMenuAction()
                                     }
                                     1 -> {
-                                        isVideoVisible = !isVideoVisible
-                                        updateMenuUi()
+                                        viewModel.selectMenuAction()
                                         bindCameraUseCases() 
                                     }
                                     2 -> {
@@ -176,7 +168,7 @@ class MainActivity : BaseMirrorActivity<ActivityMainBinding>(), GestureRecognize
                                             GestureRecognizerHelper.DELEGATE_GPU
                                         }
                                         viewModel.setDelegate(newDelegate)
-                                        updateMenuUi()
+                                        updateMenuUi(viewModel.uiState.value)
                                         backgroundExecutor.execute {
                                             gestureRecognizerHelper.currentDelegate = newDelegate
                                             gestureRecognizerHelper.clearGestureRecognizer()
@@ -185,27 +177,17 @@ class MainActivity : BaseMirrorActivity<ActivityMainBinding>(), GestureRecognize
                                     }
                                     3 -> {
                                         currentCameraIndex = (currentCameraIndex + 1) % availableCameraIds.size
-                                        updateMenuUi()
+                                        updateMenuUi(viewModel.uiState.value)
                                         bindCameraUseCases()
-                                    }
-                                    4 -> {
-                                        isDetailedStats = !isDetailedStats
-                                        updateMenuUi()
                                     }
                                 }
                             }
                         }
                         "SlideForward", "SlideDownwards" -> {
-                            if (isMenuVisible) {
-                                menuSelectedIndex = (menuSelectedIndex + 1) % 5
-                                updateMenuUi()
-                            }
+                            viewModel.nextMenuItem()
                         }
                         "SlideBackward", "SlideUpwards" -> {
-                            if (isMenuVisible) {
-                                menuSelectedIndex = (menuSelectedIndex - 1 + 5) % 5
-                                updateMenuUi()
-                            }
+                            viewModel.previousMenuItem()
                         }
                     }
                 }
@@ -213,36 +195,46 @@ class MainActivity : BaseMirrorActivity<ActivityMainBinding>(), GestureRecognize
         }
     }
 
-    private fun updateMenuUi() {
+    private fun observeUiState() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.uiState.collectLatest { state ->
+                    updateMenuUi(state)
+                }
+            }
+        }
+    }
+
+    private fun updateMenuUi(state: UiState) {
         mBindingPair.updateView {
-            menuLayout.visibility = if (isMenuVisible) View.VISIBLE else View.GONE
-            hudTextView.visibility = if (isHudVisible) View.VISIBLE else View.GONE
-            viewFinder.visibility = if (isVideoVisible) View.VISIBLE else View.GONE
+            menuLayout.visibility = if (state.isMenuVisible) View.VISIBLE else View.GONE
+            hudTextView.visibility = if (state.isHudVisible) View.VISIBLE else View.GONE
+            viewFinder.visibility = if (state.isVideoVisible) View.VISIBLE else View.GONE
 
             val colorSelected = ContextCompat.getColor(this@MainActivity, R.color.ar_cyan)
             val colorUnselected = ContextCompat.getColor(this@MainActivity, R.color.ar_text_unselected)
 
-            val hudStr = getString(if (isHudVisible) R.string.ar_hud_toggle_on else R.string.ar_hud_toggle_off)
-            btnToggleHud.text = if (menuSelectedIndex == 0) hudStr.replace("  ", "> ") else hudStr.replace("> ", "  ")
-            btnToggleHud.setTextColor(if (menuSelectedIndex == 0) colorSelected else colorUnselected)
+            val hudStr = getString(if (state.isHudVisible) R.string.ar_hud_toggle_on else R.string.ar_hud_toggle_off)
+            btnToggleHud.text = if (state.menuSelectedIndex == 0) hudStr.replace("  ", "> ") else hudStr.replace("> ", "  ")
+            btnToggleHud.setTextColor(if (state.menuSelectedIndex == 0) colorSelected else colorUnselected)
 
-            val camStr = getString(if (isVideoVisible) R.string.ar_cam_toggle_on else R.string.ar_cam_toggle_off)
-            btnToggleCam.text = if (menuSelectedIndex == 1) camStr.replace("  ", "> ") else camStr.replace("> ", "  ")
-            btnToggleCam.setTextColor(if (menuSelectedIndex == 1) colorSelected else colorUnselected)
+            val camStr = getString(if (state.isVideoVisible) R.string.ar_cam_toggle_on else R.string.ar_cam_toggle_off)
+            btnToggleCam.text = if (state.menuSelectedIndex == 1) camStr.replace("  ", "> ") else camStr.replace("> ", "  ")
+            btnToggleCam.setTextColor(if (state.menuSelectedIndex == 1) colorSelected else colorUnselected)
 
             val hwStr = getString(if (viewModel.currentDelegate == GestureRecognizerHelper.DELEGATE_GPU) R.string.ar_hw_toggle_gpu else R.string.ar_hw_toggle_cpu)
-            btnToggleDevice.text = if (menuSelectedIndex == 2) hwStr.replace("  ", "> ") else hwStr.replace("> ", "  ")
-            btnToggleDevice.setTextColor(if (menuSelectedIndex == 2) colorSelected else colorUnselected)
+            btnToggleDevice.text = if (state.menuSelectedIndex == 2) hwStr.replace("  ", "> ") else hwStr.replace("> ", "  ")
+            btnToggleDevice.setTextColor(if (state.menuSelectedIndex == 2) colorSelected else colorUnselected)
 
             val targetCameraId = availableCameraIds.getOrNull(currentCameraIndex) ?: "0"
-            val lensBaseStr = getString(if (menuSelectedIndex == 3) R.string.ar_lens_toggle else R.string.ar_lens_toggle_inactive)
+            val lensBaseStr = getString(if (state.menuSelectedIndex == 3) R.string.ar_lens_toggle else R.string.ar_lens_toggle_inactive)
             btnToggleLens.text = String.format(lensBaseStr, targetCameraId)
-            btnToggleLens.setTextColor(if (menuSelectedIndex == 3) colorSelected else colorUnselected)
+            btnToggleLens.setTextColor(if (state.menuSelectedIndex == 3) colorSelected else colorUnselected)
 
-            val statsModeStr = if (isDetailedStats) "DETAIL" else "SIMPLE"
-            val statsBaseStr = getString(if (menuSelectedIndex == 4) R.string.ar_stats_toggle else R.string.ar_stats_toggle_inactive)
+            val statsModeStr = if (state.isDetailedStats) "DETAIL" else "SIMPLE"
+            val statsBaseStr = getString(if (state.menuSelectedIndex == 4) R.string.ar_stats_toggle else R.string.ar_stats_toggle_inactive)
             btnToggleStats.text = String.format(statsBaseStr, statsModeStr)
-            btnToggleStats.setTextColor(if (menuSelectedIndex == 4) colorSelected else colorUnselected)
+            btnToggleStats.setTextColor(if (state.menuSelectedIndex == 4) colorSelected else colorUnselected)
         }
     }
 
@@ -307,7 +299,7 @@ class MainActivity : BaseMirrorActivity<ActivityMainBinding>(), GestureRecognize
             }
             if (targetCameraId != "0" && currentCameraIndex != 0) {
                  currentCameraIndex = 0
-                 updateMenuUi()
+                 updateMenuUi(viewModel.uiState.value)
                  bindCameraUseCases()
             }
             return
@@ -343,7 +335,7 @@ class MainActivity : BaseMirrorActivity<ActivityMainBinding>(), GestureRecognize
         cameraProvider.unbindAll()
 
         try {
-            if (isVideoVisible) {
+            if (viewModel.uiState.value.isVideoVisible) {
                 cameraProvider.bindToLifecycle(this, cameraSelector, preview, imageAnalyzer)
             } else {
                 cameraProvider.bindToLifecycle(this, cameraSelector, imageAnalyzer)
@@ -432,7 +424,9 @@ class MainActivity : BaseMirrorActivity<ActivityMainBinding>(), GestureRecognize
                 }
             }
 
-            if (isHudVisible) {
+            val state = viewModel.uiState.value
+
+            if (state.isHudVisible) {
                 val thermalStatus = systemMonitor.getThermalStatusString()
                 
                 var hudText = "Cam: $smoothedOutputFps FPS | Out: $smoothedCameraFps FPS\n"
@@ -450,7 +444,7 @@ class MainActivity : BaseMirrorActivity<ActivityMainBinding>(), GestureRecognize
                     "B: $batteryLevel% $isChargingStr"
                 }
                 
-                if (isDetailedStats) {
+                if (state.isDetailedStats) {
                     val details = systemMonitor.detailedCpuTemps.entries.joinToString("\n") { 
                         "${it.key}: ${String.format(Locale.US, "%.1f", it.value)}°C" 
                     }

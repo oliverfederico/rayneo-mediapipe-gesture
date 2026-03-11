@@ -133,14 +133,14 @@ class GestureRecognizerHelper(
             matrix.postScale(-1f, 1f, imageProxy.width.toFloat(), imageProxy.height.toFloat())
         }
 
-        // 3. We can optionally scale down the bitmap here to save massive amounts of inference time.
-        // MediaPipe usually expects 256x256 internally. If we pass it 640x480, it has to downscale it 
-        // natively on the CPU/GPU every single frame. We'll leave it as is for now to preserve accuracy,
-        // but it is an avenue for optimization.
+        // 3. Scale down the bitmap here to save massive amounts of inference time.
+        // MediaPipe usually expects 256x256 internally.
+        val scaleFactor = 256f / maxOf(bitmapBuffer.width, bitmapBuffer.height)
+        matrix.postScale(scaleFactor, scaleFactor)
+
         val rotatedBitmap = Bitmap.createBitmap(
             bitmapBuffer, 0, 0, bitmapBuffer.width, bitmapBuffer.height, matrix, false
         )
-
         val mpImage = BitmapImageBuilder(rotatedBitmap).build()
 
         recognizeAsync(mpImage, frameTime)
