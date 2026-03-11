@@ -16,22 +16,10 @@
 package com.google.mediapipe.examples.gesturerecognizer
 
 import android.Manifest
-import android.annotation.SuppressLint
-import android.content.Context
 import android.content.pm.PackageManager
-import android.hardware.camera2.CameraManager
-import android.hardware.camera2.CaptureRequest
 import android.os.Bundle
-import android.os.SystemClock
-import android.util.Log
-import android.util.Range
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.camera.camera2.interop.Camera2CameraInfo
-import androidx.camera.camera2.interop.Camera2Interop
-import androidx.camera.camera2.interop.ExperimentalCamera2Interop
-import androidx.camera.core.*
-import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
@@ -42,20 +30,15 @@ import com.ffalcon.mercury.android.sdk.ui.activity.BaseMirrorActivity
 import com.google.mediapipe.examples.gesturerecognizer.databinding.ActivityMainBinding
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import kotlinx.coroutines.launch
-import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.flow.collectLatest
 
-@OptIn(ExperimentalCamera2Interop::class)
 class MainActivity : BaseMirrorActivity<ActivityMainBinding>(), GestureRecognizerHelper.GestureRecognizerListener {
     private val viewModel: MainViewModel by viewModels()
 
     private lateinit var gestureRecognizerHelper: GestureRecognizerHelper
-    private var imageAnalyzer: ImageAnalysis? = null
-    private var cameraProvider: ProcessCameraProvider? = null
-    private var preview: Preview? = null
+    private lateinit var cameraManager: CameraCaptureManager
 
     // We instantiate these once and pass them into the Compose View
     private lateinit var overlayViewLeft: OverlayView
@@ -63,27 +46,13 @@ class MainActivity : BaseMirrorActivity<ActivityMainBinding>(), GestureRecognize
     private lateinit var previewViewLeft: androidx.camera.view.PreviewView
     private lateinit var previewViewRight: androidx.camera.view.PreviewView
 
-    private var availableCameraIds = listOf<String>()
-    private var currentCameraIndex = 0
-
     private lateinit var backgroundExecutor: ExecutorService
     private lateinit var systemMonitor: SystemMonitor
-
-    // HUD Smoothing Variables
-    private var frameCount = 0
-    private var lastFpsTimestamp = 0L
-    private var smoothedOutputFps = 0
-    private var smoothedCameraFps = 0
-
-    // Confidence Smoothing Variables
-    private var accumulatedConfidence = 0f
-    private var confidenceSampleCount = 0
-    private var smoothedConfidence = -1f
 
     private val requestPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted: Boolean ->
             if (isGranted) {
-                enumerateCamerasAndStart()
+                cameraManager.startCamera()
             } else {
                 viewModel.updateGestureResultText("Camera Permission Denied")
             }
@@ -110,8 +79,18 @@ class MainActivity : BaseMirrorActivity<ActivityMainBinding>(), GestureRecognize
                 minHandPresenceConfidence = viewModel.currentMinHandPresenceConfidence,
                 currentDelegate = viewModel.currentDelegate,
                 gestureRecognizerListener = this,
-                isFrontCamera = false
+                isFrontCamera = false 
             )
+        }
+
+        cameraManager = CameraCaptureManager(
+            context = this,
+            lifecycleOwner = this,
+            viewModel = viewModel,
+            backgroundExecutor = backgroundExecutor,
+            previewView = previewViewLeft // The SDK automatically handles binocular replication of this surface in theory
+        ) { imageProxy ->
+            gestureRecognizerHelper.recognizeLiveStream(imageProxy = imageProxy)
         }
 
         mBindingPair.updateView {
@@ -134,33 +113,10 @@ class MainActivity : BaseMirrorActivity<ActivityMainBinding>(), GestureRecognize
         initEvent()
 
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-            enumerateCamerasAndStart()
+            cameraManager.startCamera()
         } else {
             requestPermissionLauncher.launch(Manifest.permission.CAMERA)
         }
-    }
-
-    private fun enumerateCamerasAndStart() {
-        try {
-            val cameraManager = getSystemService(Context.CAMERA_SERVICE) as CameraManager
-            availableCameraIds = cameraManager.cameraIdList.toList()
-            Log.d("Hand gesture recognizer", "Found hardware cameras: $availableCameraIds")
-            if (availableCameraIds.isEmpty()) {
-                availableCameraIds = listOf("0") // Fallback
-            }
-
-            // Prefer the IR/VGA spatial camera (usually ID 1) over the main RGB camera by default
-            val vgaIndex = availableCameraIds.indexOf("1")
-            if (vgaIndex != -1) {
-                currentCameraIndex = vgaIndex
-            }
-
-        } catch (e: Exception) {
-            Log.e("Hand gesture recognizer", "Failed to enumerate cameras", e)
-            availableCameraIds = listOf("0")
-        }
-
-        setUpCamera()
     }
 
     private fun initEvent() {
@@ -188,7 +144,7 @@ class MainActivity : BaseMirrorActivity<ActivityMainBinding>(), GestureRecognize
                                     }
                                     1 -> {
                                         viewModel.selectMenuAction()
-                                        bindCameraUseCases()
+                                        cameraManager.bindCameraUseCases() 
                                     }
                                     2 -> {
                                         val newDelegate = if (viewModel.currentDelegate == GestureRecognizerHelper.DELEGATE_GPU) {
@@ -207,11 +163,10 @@ class MainActivity : BaseMirrorActivity<ActivityMainBinding>(), GestureRecognize
                                         }
                                     }
                                     3 -> {
-                                        currentCameraIndex = (currentCameraIndex + 1) % availableCameraIds.size
+                                        cameraManager.nextCamera()
                                         // Fake an update to trigger Compose recompilation
                                         viewModel.selectMenuAction()
                                         viewModel.selectMenuAction()
-                                        bindCameraUseCases()
                                     }
                                 }
                             }
@@ -231,9 +186,6 @@ class MainActivity : BaseMirrorActivity<ActivityMainBinding>(), GestureRecognize
     override fun onResume() {
         super.onResume()
         systemMonitor.start()
-
-        lastFpsTimestamp = SystemClock.uptimeMillis()
-        frameCount = 0
 
         backgroundExecutor.execute {
             if (this::gestureRecognizerHelper.isInitialized && gestureRecognizerHelper.isClosed()) {
@@ -261,175 +213,28 @@ class MainActivity : BaseMirrorActivity<ActivityMainBinding>(), GestureRecognize
         backgroundExecutor.awaitTermination(Long.MAX_VALUE, TimeUnit.NANOSECONDS)
     }
 
-    private fun setUpCamera() {
-        val cameraProviderFuture = ProcessCameraProvider.getInstance(this)
-        cameraProviderFuture.addListener({
-            cameraProvider = cameraProviderFuture.get()
-            bindCameraUseCases()
-        }, ContextCompat.getMainExecutor(this))
-    }
-
-    @OptIn(ExperimentalCamera2Interop::class)
-    @SuppressLint("UnsafeOptInUsageError")
-    private fun bindCameraUseCases() {
-        val cameraProvider = cameraProvider ?: return
-        val targetCameraId = availableCameraIds.getOrNull(currentCameraIndex) ?: "0"
-
-        val cameraSelector = CameraSelector.Builder()
-            .addCameraFilter { cameraInfos ->
-                cameraInfos.filter {
-                    Camera2CameraInfo.from(it).cameraId == targetCameraId
-                }
-            }
-            .build()
-
-        if (!cameraProvider.hasCamera(cameraSelector)) {
-            viewModel.updateGestureResultText("Cam $targetCameraId invalid via CameraX")
-            if (targetCameraId != "0" && currentCameraIndex != 0) {
-                 currentCameraIndex = 0
-                 bindCameraUseCases()
-            }
-            return
-        }
-
-        // Cap the Camera framerate to 30 FPS at the hardware level using Camera2Interop
-        // This prevents the camera hardware from spinning up to 60fps and burning power
-        val builder = Preview.Builder().setTargetAspectRatio(AspectRatio.RATIO_4_3)
-        val ext = Camera2Interop.Extender(builder)
-        ext.setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, Range(15, 30))
-        preview = builder.build()
-
-        // Bind surface only to the left view
-        preview?.setSurfaceProvider(previewViewLeft.surfaceProvider)
-
-        // Apply the same 30 FPS hardware cap to the ImageAnalyzer pipeline
-        val analyzerBuilder = ImageAnalysis.Builder()
-            .setBackpressureStrategy(ImageAnalysis.STRATEGY_BLOCK_PRODUCER)
-            .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
-            .setTargetResolution(android.util.Size(640, 480))
-
-        val analyzerExt = Camera2Interop.Extender(analyzerBuilder)
-        analyzerExt.setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, Range(15, 30))
-
-        imageAnalyzer = analyzerBuilder.build()
-            .also {
-                it.setAnalyzer(backgroundExecutor) { image ->
-                    gestureRecognizerHelper.recognizeLiveStream(imageProxy = image)
-                }
-            }
-
-        cameraProvider.unbindAll()
-
-        try {
-            if (viewModel.uiState.value.isVideoVisible) {
-                cameraProvider.bindToLifecycle(this, cameraSelector, preview, imageAnalyzer)
-            } else {
-                cameraProvider.bindToLifecycle(this, cameraSelector, imageAnalyzer)
-            }
-        } catch (exc: Exception) {
-            Log.e("Hand gesture recognizer", "Use case binding failed", exc)
-            viewModel.updateGestureResultText("Failed to bind Cam $targetCameraId")
-        }
-    }
-
     override fun onError(error: String, errorCode: Int) {
         viewModel.updateGestureResultText(error)
     }
 
-    private fun updateSmoothedStats(inferenceTime: Long, liveConfidence: Float) {
-        frameCount++
-
-        // Only accumulate confidence if a hand is actively detected
-        if (liveConfidence >= 0f) {
-            accumulatedConfidence += liveConfidence
-            confidenceSampleCount++
-        }
-
-        val currentTime = SystemClock.uptimeMillis()
-
-        if (currentTime - lastFpsTimestamp >= 1000) {
-            smoothedOutputFps = frameCount
-            smoothedCameraFps = if (inferenceTime > 0) (1000 / inferenceTime).toInt() else 0
-
-            // Calculate average confidence over the last second
-            smoothedConfidence = if (confidenceSampleCount > 0) {
-                accumulatedConfidence / confidenceSampleCount
-            } else {
-                -1f
-            }
-
-            // Reset accumulators
-            frameCount = 0
-            accumulatedConfidence = 0f
-            confidenceSampleCount = 0
-            lastFpsTimestamp = currentTime
-        }
-    }
-
     override fun onResults(resultBundle: GestureRecognizerHelper.ResultBundle) {
-        val cpuTemp = systemMonitor.getThrottledCpuTemperature()
-        val gpuTemp = systemMonitor.getThrottledGpuTemperature()
-
-        val cpuTempStr = if (cpuTemp > 0) String.format(Locale.US, "%.1f", cpuTemp) else "N/A"
-        val gpuTempStr = if (gpuTemp > 0) String.format(Locale.US, "%.1f", gpuTemp) else "N/A"
-
-        val batteryTemp = systemMonitor.batteryTemp
-        val batteryLevel = systemMonitor.batteryLevel
-        val isChargingStr = if (systemMonitor.isCharging) "(Charging)" else ""
-
         val results = resultBundle.results.firstOrNull()
         val gestureCategories = results?.gestures()
 
         var liveConfidence = -1f
+        var gestureName = getString(R.string.ar_waiting_gesture)
+
         if (gestureCategories?.isNotEmpty() == true) {
             val bestGesture = gestureCategories.first().firstOrNull()
             if (bestGesture != null) {
                 liveConfidence = bestGesture.score()
-            }
-        }
-
-        // Cache smoothed metrics on the background thread before switching to UI
-        updateSmoothedStats(resultBundle.inferenceTime, liveConfidence)
-
-        var gestureName = getString(R.string.ar_waiting_gesture)
-        if (gestureCategories?.isNotEmpty() == true) {
-            val bestGesture = gestureCategories.first().firstOrNull()
-            if (bestGesture != null) {
                 gestureName = bestGesture.categoryName()
             }
         }
+
+        // Offload calculation and formatting to ViewModel
+        viewModel.processResults(resultBundle.inferenceTime, liveConfidence, systemMonitor)
         viewModel.updateGestureResultText(gestureName)
-
-        val state = viewModel.uiState.value
-
-        if (state.isHudVisible) {
-            val thermalStatus = systemMonitor.getThermalStatusString()
-
-            var hudTextStr = "Cam: $smoothedOutputFps FPS | Out: $smoothedCameraFps FPS\n"
-
-            if (smoothedConfidence >= 0f) {
-                hudTextStr += "Conf: ${String.format(Locale.US, "%.2f", smoothedConfidence)}\n"
-            }
-
-            hudTextStr += "T: Bat ${batteryTemp}°C, CPU $cpuTempStr°C, GPU $gpuTempStr°C\n"
-
-            // Only display Thermal Status if it is actively throttling
-            hudTextStr += if (thermalStatus != "NONE") {
-                "B: $batteryLevel% $isChargingStr | Thm: $thermalStatus"
-            } else {
-                "B: $batteryLevel% $isChargingStr"
-            }
-
-            if (state.isDetailedStats) {
-                val details = systemMonitor.detailedCpuTemps.entries.joinToString("\n") {
-                    "${it.key}: ${String.format(Locale.US, "%.1f", it.value)}°C"
-                }
-                if (details.isNotEmpty()) {
-                    hudTextStr += "\n-- Thermals --\n$details"
-                }
-            }
-            viewModel.updateHudText(hudTextStr)
-        }
 
         runOnUiThread {
             if (results != null) {
