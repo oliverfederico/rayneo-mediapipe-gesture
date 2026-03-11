@@ -1,13 +1,15 @@
 [versions]
 agp = "8.11.0"
-kotlin = "1.7.10"
+kotlin = "1.9.22"
+composeCompiler = "1.5.8"
+composeBom = "2024.02.00"
 download = "4.1.2"
 coreKtx = "1.8.0"
 appcompat = "1.5.1"
 material = "1.7.0"
 constraintlayout = "2.1.4"
 fragmentKtx = "1.5.4"
-activityKtx = "1.5.1"
+activityKtx = "1.8.2"
 navigation = "2.5.3"
 camerax = "1.4.2"
 window = "1.1.0-alpha03"
@@ -25,6 +27,13 @@ material = { group = "com.google.android.material", name = "material", version.r
 androidx-constraintlayout = { group = "androidx.constraintlayout", name = "constraintlayout", version.ref = "constraintlayout" }
 androidx-fragment-ktx = { group = "androidx.fragment", name = "fragment-ktx", version.ref = "fragmentKtx" }
 androidx-activity-ktx = { group = "androidx.activity", name = "activity-ktx", version.ref = "activityKtx" }
+androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityKtx" }
+androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
+androidx-compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
+androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
+androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
+androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
 androidx-navigation-fragment-ktx = { group = "androidx.navigation", name = "navigation-fragment-ktx", version.ref = "navigation" }
 androidx-navigation-ui-ktx = { group = "androidx.navigation", name = "navigation-ui-ktx", version.ref = "navigation" }
 androidx-camera-core = { group = "androidx.camera", name = "camera-core", version.ref = "camerax" }

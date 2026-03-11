@@ -49,6 +49,10 @@ android {
     }
     buildFeatures {
         viewBinding true
+        compose true
+    }
+    composeOptions {
+        kotlinCompilerExtensionVersion = libs.versions.composeCompiler.get()
     }
 }
 
@@ -61,6 +65,15 @@ apply from: 'download_tasks.gradle'
 dependencies {
     // Kotlin lang
     implementation libs.androidx.core.ktx
+
+    // Compose
+    implementation platform(libs.androidx.compose.bom)
+    implementation libs.androidx.activity.compose
+    implementation libs.androidx.compose.ui
+    implementation libs.androidx.compose.ui.graphics
+    implementation libs.androidx.compose.ui.tooling.preview
+    implementation libs.androidx.compose.material3
+    debugImplementation libs.androidx.compose.ui.tooling
 
     // App compat and UI things
     implementation libs.androidx.appcompat

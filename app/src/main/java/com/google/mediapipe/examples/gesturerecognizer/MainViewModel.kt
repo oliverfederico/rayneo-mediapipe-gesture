@@ -47,6 +47,20 @@ class MainViewModel : ViewModel() {
     private val _uiState = MutableStateFlow(UiState())
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
+    private val _gestureResultText = MutableStateFlow("Wait…")
+    val gestureResultText: StateFlow<String> = _gestureResultText.asStateFlow()
+
+    private val _hudText = MutableStateFlow("Loading HUD…")
+    val hudText: StateFlow<String> = _hudText.asStateFlow()
+
+    fun updateGestureResultText(text: String) {
+        _gestureResultText.value = text
+    }
+
+    fun updateHudText(text: String) {
+        _hudText.value = text
+    }
+
     fun setDelegate(delegate: Int) {
         _delegate = delegate
     }
