@@ -17,7 +17,6 @@ package com.google.mediapipe.examples.gesturerecognizer
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.util.AttributeSet
 import android.view.View
@@ -28,7 +27,7 @@ import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarker
 import kotlin.math.max
 import kotlin.math.min
 
-class OverlayView(context: Context?, attrs: AttributeSet?) :
+class OverlayView(context: Context, attrs: AttributeSet?) :
     View(context, attrs) {
 
     private var results: GestureRecognizerResult? = null
@@ -52,12 +51,12 @@ class OverlayView(context: Context?, attrs: AttributeSet?) :
     }
 
     private fun initPaints() {
-        linePaint.color =
-            ContextCompat.getColor(context!!, R.color.mp_color_primary)
+        // High saturation cool tones for RayNeo X3 Pro optical waveguide lenses
+        linePaint.color = ContextCompat.getColor(context, R.color.ar_cyan)
         linePaint.strokeWidth = LANDMARK_STROKE_WIDTH
         linePaint.style = Paint.Style.STROKE
 
-        pointPaint.color = Color.YELLOW
+        pointPaint.color = ContextCompat.getColor(context, R.color.ar_green)
         pointPaint.strokeWidth = LANDMARK_STROKE_WIDTH
         pointPaint.style = Paint.Style.FILL
     }
@@ -112,6 +111,7 @@ class OverlayView(context: Context?, attrs: AttributeSet?) :
     }
 
     companion object {
-        private const val LANDMARK_STROKE_WIDTH = 8F
+        // >= 2px thickness to avoid breaks/jagged edges on Optical Waveguide lenses
+        private const val LANDMARK_STROKE_WIDTH = 12F
     }
 }

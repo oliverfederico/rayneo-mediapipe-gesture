@@ -18,7 +18,8 @@ package com.google.mediapipe.examples.gesturerecognizer
 import androidx.lifecycle.ViewModel
 
 class MainViewModel : ViewModel() {
-    private var _delegate: Int = GestureRecognizerHelper.DELEGATE_CPU
+    // Default to GPU for AR glasses to improve performance and lower CPU heat/power consumption
+    private var _delegate: Int = GestureRecognizerHelper.DELEGATE_GPU
     private var _minHandDetectionConfidence: Float =
         GestureRecognizerHelper.DEFAULT_HAND_DETECTION_CONFIDENCE
     private var _minHandTrackingConfidence: Float = GestureRecognizerHelper
