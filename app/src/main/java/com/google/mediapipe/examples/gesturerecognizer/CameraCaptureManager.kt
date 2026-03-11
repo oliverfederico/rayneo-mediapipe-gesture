@@ -9,6 +9,9 @@ import android.util.Range
 import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.camera2.interop.Camera2Interop
 import androidx.camera.core.*
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
@@ -94,7 +97,10 @@ class CameraCaptureManager(
 
         // Cap the Camera framerate to 30 FPS at the hardware level using Camera2Interop
         // This prevents the camera hardware from spinning up to 60fps and burning power
-        val builder = Preview.Builder().setTargetAspectRatio(AspectRatio.RATIO_4_3)
+        val resolutionSelector = ResolutionSelector.Builder()
+            .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+            .build()
+        val builder = Preview.Builder().setResolutionSelector(resolutionSelector)
         val ext = Camera2Interop.Extender(builder)
         ext.setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, Range(15, 30))
         preview = builder.build()
@@ -103,10 +109,14 @@ class CameraCaptureManager(
         preview?.setSurfaceProvider(previewView.surfaceProvider)
 
         // Apply the same 30 FPS hardware cap to the ImageAnalyzer pipeline
+        val analysisResolutionSelector = ResolutionSelector.Builder()
+            .setResolutionStrategy(ResolutionStrategy(android.util.Size(640, 480), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
+            .build()
+
         val analyzerBuilder = ImageAnalysis.Builder()
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_BLOCK_PRODUCER)
             .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
-            .setTargetResolution(android.util.Size(640, 480))
+            .setResolutionSelector(analysisResolutionSelector)
 
         val analyzerExt = Camera2Interop.Extender(analyzerBuilder)
         analyzerExt.setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, Range(15, 30))
