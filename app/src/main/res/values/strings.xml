@@ -1,19 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">MP Gesture Recognizer</string>
-
-    <!-- AR Specific Strings -->
-    <string name="ar_debug_menu">DEBUG MENU</string>
-    <string name="ar_hud_toggle_on">\> HUD: [ON]</string>
-    <string name="ar_hud_toggle_off">  HUD: [OFF]</string>
-    <string name="ar_cam_toggle_on">\> CAM: [ON]</string>
-    <string name="ar_cam_toggle_off">  CAM: [OFF]</string>
-    <string name="ar_hw_toggle_gpu">\> HW: [GPU]</string>
-    <string name="ar_hw_toggle_cpu">  HW: [CPU]</string>
-    <string name="ar_lens_toggle">\> LENS: [%1$s]</string>
-    <string name="ar_lens_toggle_inactive">  LENS: [%1$s]</string>
-    <string name="ar_stats_toggle">\> STATS: [%1$s]</string>
-    <string name="ar_stats_toggle_inactive">  STATS: [%1$s]</string>
     <string name="ar_waiting_gesture">Wait&#8230;</string>
-    <string name="ar_loading_hud">Loading HUD&#8230;</string>
 </resources>

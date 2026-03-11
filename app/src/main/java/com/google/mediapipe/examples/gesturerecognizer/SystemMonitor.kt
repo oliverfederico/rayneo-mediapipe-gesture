@@ -111,7 +111,7 @@ class SystemMonitor(private val context: Context) {
                     }
                 }
             }
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             // Permission denied or file not found; ignore
         }
         

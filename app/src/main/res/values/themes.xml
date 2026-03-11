@@ -13,7 +13,7 @@
        ~ See the License for the specific language governing permissions and
        ~ limitations under the License.
 -->
-<resources xmlns:tools="http://schemas.android.com/tools">
+<resources>
     <!-- Base application theme. Must use Dark theme and Pure Black background for AR glasses -->
     <style name="Theme.GestureRecognizer" parent="Theme.MaterialComponents.NoActionBar">
         <!-- Background must be pure black (#000000) for transparency in AR -->

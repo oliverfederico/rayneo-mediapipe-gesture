@@ -8,7 +8,6 @@ import android.util.Log
 import android.util.Range
 import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.camera2.interop.Camera2Interop
-import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.*
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
@@ -16,7 +15,6 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 import java.util.concurrent.ExecutorService
 
-@OptIn(ExperimentalCamera2Interop::class)
 class CameraCaptureManager(
     private val context: Context,
     private val lifecycleOwner: LifecycleOwner,

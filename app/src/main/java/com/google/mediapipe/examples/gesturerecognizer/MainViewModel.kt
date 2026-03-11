@@ -68,10 +68,6 @@ class MainViewModel : ViewModel() {
         _gestureResultText.value = text
     }
 
-    fun updateHudText(text: String) {
-        _hudText.value = text
-    }
-
     fun processResults(
         inferenceTime: Long, 
         liveConfidence: Float, 

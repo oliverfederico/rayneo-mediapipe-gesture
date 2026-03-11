@@ -20,6 +20,7 @@ import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.os.SystemClock
 import android.util.Log
+import androidx.core.graphics.createBitmap
 import androidx.annotation.VisibleForTesting
 import androidx.camera.core.ImageProxy
 import com.google.mediapipe.framework.image.BitmapImageBuilder
@@ -115,7 +116,7 @@ class GestureRecognizerHelper(
             reusableBitmapBuffer?.width != imageProxy.width || 
             reusableBitmapBuffer?.height != imageProxy.height) {
             reusableBitmapBuffer?.recycle()
-            reusableBitmapBuffer = Bitmap.createBitmap(
+            reusableBitmapBuffer = createBitmap(
                 imageProxy.width, imageProxy.height, Bitmap.Config.ARGB_8888
             )
         }
